@@ -155,12 +155,16 @@
             <!-- ニックネーム＆担当入力エリア -->
             <div class="max-w-lg mx-auto pt-3 text-left grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label for="user-name-input" class="block text-xs font-bold text-slate-700 mb-1.5">
-                  ニックネーム（未入力なら「あなた」になるよ）
+                <label for="user-name-input" class="flex items-center gap-1.5 text-xs font-bold text-slate-700 mb-1.5">
+                  <span>ニックネーム</span>
+                  <span class="px-2 py-0.5 rounded-md bg-rose-500 text-white text-[10px] font-black">必須</span>
                 </label>
-                <input type="text" id="user-name-input" placeholder="例：ハルト / あおい"
+                <input type="text" id="user-name-input" placeholder="例：ハルト / あおい" required
                   oninput="handleProfileInput()"
                   class="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-orange-400 text-sm font-bold transition-all">
+                <p id="user-name-error" class="hidden mt-1.5 text-xs font-bold text-rose-600">
+                  ※診断を始める前に名前（ニックネーム）を入力してください
+                </p>
               </div>
               <div>
                 <label for="user-role-input" class="block text-xs font-bold text-slate-700 mb-1.5">
@@ -1278,10 +1282,54 @@
     function handleProfileInput() {
       state.userName = document.getElementById('user-name-input').value.trim();
       state.userRole = document.getElementById('user-role-input').value.trim();
+      if (state.userName.length > 0) {
+        clearUserNameError();
+      }
       saveToStorage();
     }
 
+    function clearUserNameError() {
+      const nameInput = document.getElementById('user-name-input');
+      const errorEl = document.getElementById('user-name-error');
+      if (errorEl) {
+        errorEl.classList.add('hidden');
+      }
+      if (nameInput) {
+        nameInput.classList.remove('border-rose-500', 'ring-2', 'ring-rose-200', 'focus:ring-rose-500', 'focus:border-rose-500', 'bg-rose-50/40');
+        nameInput.classList.add('border-slate-200', 'focus:ring-orange-400', 'focus:border-orange-400');
+      }
+    }
+
+    function validateRequiredUserName() {
+      const nameInput = document.getElementById('user-name-input');
+      const errorEl = document.getElementById('user-name-error');
+      const currentName = (nameInput ? nameInput.value : state.userName || '').trim();
+
+      if (currentName === '') {
+        if (state.quizStarted || state.activeTab !== 'test') {
+          state.quizStarted = false;
+          switchTab('test', false);
+        }
+        if (errorEl) {
+          errorEl.classList.remove('hidden');
+        }
+        if (nameInput) {
+          nameInput.classList.remove('border-slate-200', 'focus:ring-orange-400', 'focus:border-orange-400');
+          nameInput.classList.add('border-rose-500', 'ring-2', 'ring-rose-200', 'focus:ring-rose-500', 'focus:border-rose-500', 'bg-rose-50/40');
+          nameInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          nameInput.focus();
+        }
+        showToast('※診断を始める前に名前（ニックネーム）を入力してください', 'warning');
+        return false;
+      }
+
+      state.userName = currentName;
+      clearUserNameError();
+      return true;
+    }
+
     function startQuiz(length) {
+      if (!validateRequiredUserName()) return;
       state.courseLength = length;
       state.quizStarted = true;
       state.currentStep = 1;
@@ -1557,6 +1605,7 @@
     }
 
     function finishQuiz() {
+      if (!validateRequiredUserName()) return;
       const activeQuestions = getActiveQuestionList();
       const missing = activeQuestions.filter(q => !state.answers[q.id]);
       if (missing.length > 0) {
@@ -1564,7 +1613,7 @@
         return;
       }
 
-      const nameVal = document.getElementById('user-name-input').value.trim() || 'あなた';
+      const nameVal = document.getElementById('user-name-input').value.trim();
       const roleVal = document.getElementById('user-role-input').value.trim() || 'Loopusメンバー';
       state.userName = nameVal;
       state.userRole = roleVal;
@@ -1583,9 +1632,9 @@
      * 10秒体験用サンプル結果生成
      */
     function runDemoSample() {
-      const demoNames = ['ハルカ（サンプル）', 'レン（サンプル）', 'ミオ（サンプル）', 'ショウタ（サンプル）'];
+      if (!validateRequiredUserName()) return;
       const demoRoles = ['イベント企画・SNS担当', '渉外・協賛営業担当', 'コミュニティ・運営担当'];
-      const pickedName = state.userName || demoNames[Math.floor(Math.random() * demoNames.length)];
+      const pickedName = state.userName;
       const pickedRole = state.userRole || demoRoles[Math.floor(Math.random() * demoRoles.length)];
 
       const baseTendency = {};
